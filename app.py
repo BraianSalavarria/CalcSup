@@ -1,3 +1,6 @@
+import os
+import sys
+import ctypes
 import json
 import re
 import customtkinter as ctk
@@ -8,7 +11,25 @@ import matplotlib.ticker as ticker
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from matplotlib.figure import Figure
 from tkinter import filedialog
+from PIL import Image, ImageTk
 import scipy.integrate as integrate
+
+
+def resource_path(relative_path):
+    """Obtiene la ruta absoluta del recurso, compatible con desarrollo y PyInstaller."""
+    try:
+        base_path = sys._MEIPASS
+    except Exception:
+        base_path = os.path.abspath(".")
+    return os.path.join(base_path, relative_path)
+
+
+# Identificador único de aplicación en Windows para que la barra de tareas use su propio ícono
+if sys.platform == "win32":
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("calcsup.visualizador.3d.1.0")
+    except Exception:
+        pass
 
 
 class ParametricSurfaceApp(ctk.CTk):
@@ -17,6 +38,9 @@ class ParametricSurfaceApp(ctk.CTk):
 
         self.title(" CalcSup - Visualizador de Superficies Paramétricas")
         self.geometry("1400x850")
+
+        # Cargar ícono de ventana y barra de tareas desde assets/ico/
+        self._set_app_icon()
 
         try:
             self.state('zoomed')
@@ -282,6 +306,29 @@ class ParametricSurfaceApp(ctk.CTk):
 
         # Inicializar
         self.plot_primary()
+
+    def _set_app_icon(self):
+        """Aplica el ícono tanto en la barra de título como en la barra de tareas de Windows."""
+        ico_path = resource_path(os.path.join("assets", "ico", "vector.ico"))
+        png_path = resource_path(os.path.join("assets", "ico", "vector.png"))
+
+        def _apply():
+            if os.path.exists(ico_path):
+                try:
+                    self.iconbitmap(ico_path)
+                except Exception:
+                    pass
+            if os.path.exists(png_path):
+                try:
+                    img = Image.open(png_path)
+                    self._icon_photo = ImageTk.PhotoImage(img)
+                    self.wm_iconphoto(True, self._icon_photo)
+                except Exception:
+                    pass
+
+        _apply()
+        # Re-aplicar después de los 200ms en los que CustomTkinter coloca su ícono por defecto
+        self.after(250, _apply)
 
     def show_log(self, text, is_error=True):
         """Muestra mensajes o errores en el cuadro dedicado."""
@@ -811,7 +858,6 @@ class ParametricSurfaceApp(ctk.CTk):
 
     def save_project(self):
         """Guarda la totalidad del estado del ejercicio actual."""
-        # Asegurarse de que los cambios actuales en la UI queden guardados en la lista de superficies
         if self.surfaces_list and 0 <= self.selected_surface_index < len(self.surfaces_list):
             self.surfaces_list[self.selected_surface_index] = self._get_current_input_data()
 
@@ -858,7 +904,6 @@ class ParametricSurfaceApp(ctk.CTk):
                         self.selected_surface_index = 0
                     
                     self._update_selection_dropdown()
-                    # Cargar los textos de la superficie seleccionada
                     active_surf = self.surfaces_list[self.selected_surface_index]
                     self._load_surface_into_entries(active_surf)
 
